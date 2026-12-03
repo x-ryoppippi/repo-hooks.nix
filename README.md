@@ -89,7 +89,7 @@ Swap the `git-hooks` input and its `pre-commit` settings for `repo-hooks`, and i
 
 ```sh
 nix develop ./dev
-nix flake check ./dev
+just --list
 ```
 
 ## GitHub Sponsors

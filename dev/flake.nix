@@ -83,6 +83,7 @@
             packages = [
               config.repo-hooks.runner
               config.treefmt.build.wrapper
+              pkgs.just
             ];
             inherit (config.repo-hooks) shellHook;
           };

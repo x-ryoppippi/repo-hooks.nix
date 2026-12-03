@@ -1,0 +1,14 @@
+name: Setup Nix
+description: Install Nix and select the shared persistent cache
+inputs:
+  cache-scope:
+    description: Separate sticky disks for matrix entries within one job
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: x-ryoppippi/setup-nix@4307512a7a89ac90f1268b1a4f3e138df1b1a29b # v0.0.11
+      with:
+        cache-scope: ${{ inputs.cache-scope }}
+        extra-conf: |
+          accept-flake-config = true
