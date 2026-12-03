@@ -53,13 +53,22 @@ It is written from scratch against hk's documented CLI and its `pkl/Config.pkl` 
 
 Entering the dev shell sets the hooks up. `checks.repo-hooks` runs the `pre-commit` hook in check mode over the whole tree; `repo-hooks.check.enable = false` drops it.
 
-hk is built with your `pkgs` from [jdx/hk](https://github.com/jdx/hk), which publishes no binary cache, so the first build compiles it. Set `repo-hooks.package = pkgs.hk;` (with `schema = "${pkgs.hk.src}/pkl/Config.pkl";`) to use the nixpkgs build instead.
+hk is built from [jdx/hk](https://github.com/jdx/hk) with this flake's own nixpkgs, and CI pushes that build to [ryoppippi.cachix.org](https://ryoppippi.cachix.org). To fetch it rather than compile it, trust the cache in your flake and leave `repo-hooks`' `nixpkgs` input unfollowed, since following your own nixpkgs changes the build:
+
+```nix
+nixConfig = {
+  extra-substituters = [ "https://ryoppippi.cachix.org" ];
+  extra-trusted-public-keys = [ "ryoppippi.cachix.org-1:b2LbtWNvJeL/qb1B6TYOMK+apaCps4SCbzlPRfSQIms=" ];
+};
+```
+
+To use nixpkgs' hk instead, set `repo-hooks.package = pkgs.hk;` and `repo-hooks.schema = "${pkgs.hk.src}/pkl/Config.pkl";`.
 
 ## Options
 
 | Option | Default | |
 | --- | --- | --- |
-| `package` | hk from the `hk` input | The hk that runs the hooks. |
+| `package` | hk from the `hk` input, cached | The hk that runs the hooks. |
 | `schema` | `pkl/Config.pkl` from the `hk` input | The schema `hk.pkl` amends; match it to `package`. |
 | `settings` | `{ }` | `hk.pkl` in Nix form. |
 | `src` | `self` | The tree `checks.repo-hooks` runs over. |

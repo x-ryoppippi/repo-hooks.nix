@@ -1,13 +1,19 @@
 {
   description = "Development environment for repo-hooks.nix";
 
+  nixConfig = {
+    extra-substituters = [ "https://ryoppippi.cachix.org" ];
+    extra-trusted-public-keys = [
+      "ryoppippi.cachix.org-1:b2LbtWNvJeL/qb1B6TYOMK+apaCps4SCbzlPRfSQIms="
+    ];
+  };
+
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # hk comes from the root flake built with its pinned nixpkgs, as consumers get it, so
+    # development shares that nixpkgs and the binary cache.
+    nixpkgs.follows = "repo-hooks/nixpkgs";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    hk = {
-      url = "github:jdx/hk";
-      flake = false;
-    };
+    repo-hooks.url = "path:..";
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -19,7 +25,7 @@
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         inputs.treefmt-nix.flakeModule
-        (import ../modules/flake-module.nix inputs.hk)
+        inputs.repo-hooks.flakeModules.default
       ];
 
       systems = [
@@ -62,11 +68,16 @@
             };
           };
 
-          checks = import ../tests {
-            inherit pkgs;
-            inherit (config.repo-hooks) schema;
-            hk = config.repo-hooks.package;
-          };
+          checks =
+            import ../tests {
+              inherit pkgs;
+              inherit (config.repo-hooks) schema;
+              hk = config.repo-hooks.package;
+            }
+            // {
+              # The cached hk itself, so CI builds and pushes exactly what consumers fetch.
+              hk = config.repo-hooks.package;
+            };
 
           devShells.default = pkgs.mkShellNoCC {
             packages = [

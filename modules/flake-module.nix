@@ -1,8 +1,13 @@
-hkFlake:
+{ hkSource, packages }:
 { lib, self, ... }:
 {
   perSystem =
-    { config, pkgs, ... }:
+    {
+      config,
+      pkgs,
+      system,
+      ...
+    }:
     let
       cfg = config.repo-hooks;
       built = import ../lib/mk-repo-hooks.nix {
@@ -17,17 +22,21 @@ hkFlake:
       options.repo-hooks = {
         package = lib.mkOption {
           type = lib.types.package;
-          default = import ../lib/hk-from-source.nix {
-            inherit pkgs;
-            src = hkFlake;
-          };
-          defaultText = lib.literalMD "nixpkgs' hk recipe built from the `hk` input (github:jdx/hk)";
+          default =
+            packages.${system}.hk or (import ../lib/hk-from-source.nix {
+              inherit pkgs;
+              src = hkSource;
+            });
+          defaultText = lib.literalMD ''
+            hk from the `hk` input (github:jdx/hk), built with this flake's pinned nixpkgs so the
+            binary cache applies; on other systems, with `pkgs`
+          '';
           description = "The hk that runs the hooks.";
         };
 
         schema = lib.mkOption {
           type = lib.types.path;
-          default = "${hkFlake}/pkl/Config.pkl";
+          default = "${hkSource}/pkl/Config.pkl";
           defaultText = lib.literalMD "`pkl/Config.pkl` from the `hk` input";
           description = "The Config.pkl the generated hk.pkl amends, from the same hk release as `package`.";
         };
