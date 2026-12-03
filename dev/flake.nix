@@ -46,7 +46,8 @@
         in
         {
           treefmt = {
-            projectRootFile = "flake.nix";
+            projectRoot = ./..;
+            projectRootFile = "justfile";
             programs = {
               nixfmt.enable = true;
               deadnix.enable = true;
