@@ -2,6 +2,8 @@
 
 A flake-parts module for declaring a repository's git hooks in Nix. [hk](https://github.com/jdx/hk) runs them.
 
+Maintained by [@ryoppippi](https://github.com/ryoppippi).
+
 - Hooks call tools from the Nix store directly, so they do not depend on the dev shell having set `PATH`.
 - With hk's `fix = true`, what a fixer changes goes into the commit, and unstaged edits in the same files are set aside and put back.
 - Every linked worktree runs the hooks of the branch it has checked out.
@@ -80,6 +82,14 @@ Swap the `git-hooks` input and its `pre-commit` settings for `repo-hooks`, and i
 nix develop ./dev
 nix flake check ./dev
 ```
+
+## GitHub Sponsors
+
+<p align="center">
+    <a href="https://github.com/sponsors/ryoppippi">
+        <img src="https://sponsors.ryoppippi.com/sponsors.png" alt="Sponsors">
+    </a>
+</p>
 
 ## Licence
 
