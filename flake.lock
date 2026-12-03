@@ -1,0 +1,27 @@
+{
+  "nodes": {
+    "hk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796310480,
+        "narHash": "sha256-KWrqYynolO7cvvqllx7fghaeuw/FdN1sfQBlAYX1e08=",
+        "owner": "jdx",
+        "repo": "hk",
+        "rev": "79931d1a72a0e20529e3dd1ab0c7979b6b41d0bc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jdx",
+        "repo": "hk",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "hk": "hk"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

@@ -1,0 +1,157 @@
+{
+  pkgs,
+  hk,
+  schema,
+  settings,
+  checkSrc ? null,
+  checkHook ? "pre-commit",
+  removePreCommitHooks ? true,
+}:
+let
+  inherit (pkgs) lib;
+
+  git = "${pkgs.git}/bin/git";
+
+  configFile = pkgs.writeText "hk.pkl" (
+    import ./render-pkl.nix { inherit lib; } { inherit schema settings; }
+  );
+
+  # `hk` reading this config unless the caller already chose one. hk runs every step through
+  # `sh` looked up on PATH, which a hook started by a GUI client may lack; one is appended so
+  # the caller's own tools still come first.
+  runner = pkgs.writeShellScriptBin "hk" ''
+    : "''${HK_FILE:=${configFile}}"
+    export HK_FILE PATH=''${PATH:+$PATH:}${pkgs.bash}/bin
+    exec ${hk}/bin/hk "$@"
+  '';
+
+  # The git events this config runs on, one per line. hk decides them (top-level `steps`
+  # adds pre-commit, disabled hooks drop out), so ask it to install into a scratch repository
+  # and read back what it registered.
+  events = pkgs.runCommand "repo-hooks-events" { } ''
+    export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 NO_COLOR=1
+    ${git} init -q "$TMPDIR/scratch"
+    cd "$TMPDIR/scratch"
+    PATH=${pkgs.git}/bin:$PATH ${runner}/bin/hk install --force-local >/dev/null
+    ${git} config --local --get-regexp '^hook\.hk-.*\.event$' >registered || true
+    ${pkgs.gawk}/bin/awk '{ print $2 }' registered | sort -u >$out
+  '';
+
+  # The command every worktree shares through .git/config. It holds no store path: it starts
+  # the runner the committing worktree recorded in its own git directory, so linked worktrees
+  # on different branches each run their own config. Only git and shell builtins are used,
+  # because IDEs and GUI clients start hooks with a bare PATH. With nothing recorded, the
+  # hook fails, apart from post-* events, which cannot block anything and which
+  # `git worktree add` fires before the new worktree has a dev shell.
+  # `@EVENT@` stands for the event name. Git appends the hook's arguments to the command,
+  # so it ends in a call that takes them.
+  commandTemplate = lib.concatStrings [
+    ''_repo_hooks() { [ "''${HK:-1}" = 0 ] && return 0; r=; ''
+    ''f=$(git rev-parse --git-path repo-hooks-runner) && { IFS= read -r r <"$f" || [ -n "$r" ]; } 2>/dev/null; ''
+    ''if [ -x "$r/bin/hk" ]; then exec "$r/bin/hk" run @EVENT@ --from-hook "$@"; fi; ''
+    "case @EVENT@ in post-*) return 0 ;; esac; "
+    ''echo "repo-hooks: this worktree has no hooks set up; enter its dev shell first, or run with HK=0 to skip them" >&2; return 1; }; ''
+    "_repo_hooks"
+  ];
+
+  shellHook = ''
+    _rh_git=${git}
+    _rh_template=${lib.escapeShellArg commandTemplate}
+
+    _rh_command() {
+      printf '%s' "''${_rh_template//@EVENT@/$1}"
+    }
+
+    ${lib.optionalString removePreCommitHooks ''
+      # git-hooks.nix installs pre-commit or prek scripts into the shared hooks directory,
+      # points core.hooksPath at it and links .pre-commit-config.yaml into each worktree.
+      # Git would run those scripts next to the config-based hooks.
+      _rh_drop_pre_commit() {
+        _rh_hooks=$("$_rh_git" rev-parse --path-format=absolute --git-common-dir)/hooks
+        case $("$_rh_git" config --local --get core.hooksPath) in
+          "$_rh_hooks" | .git/hooks) "$_rh_git" config --local --unset core.hooksPath || true ;;
+        esac
+        for _rh_file in "$_rh_hooks"/*; do
+          if [ -f "$_rh_file" ] && grep -q 'hook-impl' "$_rh_file"; then rm -f "$_rh_file"; fi
+        done
+        if [ -L .pre-commit-config.yaml ]; then
+          case $(readlink .pre-commit-config.yaml) in
+            ${builtins.storeDir}/*) rm -f .pre-commit-config.yaml ;;
+          esac
+        fi
+      }
+    ''}
+
+    # Whether .git/config already holds the right command and event for every event of this
+    # config, and nothing but repo-hooks commands under hook.hk-*.
+    _rh_in_place() {
+      while read -r _rh_event; do
+        [ "$("$_rh_git" config --local --get "hook.hk-$_rh_event.command")" = "$(_rh_command "$_rh_event")" ] || return 1
+        [ "$("$_rh_git" config --local --get-all "hook.hk-$_rh_event.event")" = "$_rh_event" ] || return 1
+      done <${events}
+      for _rh_key in $("$_rh_git" config --local --name-only --get-regexp '^hook\.hk-.*\.command$'); do
+        _rh_event=''${_rh_key#hook.hk-}
+        _rh_event=''${_rh_event%.command}
+        [ "$("$_rh_git" config --local --get "$_rh_key")" = "$(_rh_command "$_rh_event")" ] || return 1
+      done
+    }
+
+    _rh_set_up() {
+      # Other worktrees' events, and hk entries written by `hk install`, stay registered but
+      # go through the shared command; hk ignores an event its config has no hook for.
+      for _rh_key in $("$_rh_git" config --local --name-only --get-regexp '^hook\.hk-.*\.command$'); do
+        _rh_event=''${_rh_key#hook.hk-}
+        _rh_event=''${_rh_event%.command}
+        "$_rh_git" config --local "$_rh_key" "$(_rh_command "$_rh_event")" || true
+      done
+      # Git aborts every hook, HK=0 included, while one has an event and no command, so the
+      # event is written second.
+      while read -r _rh_event; do
+        "$_rh_git" config --local "hook.hk-$_rh_event.command" "$(_rh_command "$_rh_event")" \
+          && "$_rh_git" config --local --replace-all "hook.hk-$_rh_event.event" "$_rh_event" \
+          || true
+      done <${events}
+    }
+
+    if _rh_record=$("$_rh_git" rev-parse --git-path repo-hooks-runner 2>/dev/null); then
+      ${lib.optionalString removePreCommitHooks "_rh_drop_pre_commit"}
+      if [ "$(cat "$_rh_record" 2>/dev/null)" != ${runner} ] || ! _rh_in_place; then
+        # Another worktree's shell may hold .git/config's lock, which git does not wait for.
+        # All worktrees write the same values, so trying again shortly is enough.
+        for _rh_try in 1 2 3 4 5; do
+          _rh_in_place && break
+          [ "$_rh_try" = 1 ] || sleep 1
+          _rh_set_up
+        done
+        if _rh_in_place; then
+          echo ${runner} >"$_rh_record"
+          echo "repo-hooks: git hooks set up" >&2
+        else
+          # Keeping an older runner recorded would run that config; with none, the hooks
+          # refuse to run until this succeeds.
+          rm -f "$_rh_record"
+          echo "repo-hooks: could not update .git/config; enter the dev shell again to retry" >&2
+        fi
+      fi
+    fi
+    unset -f _rh_command _rh_drop_pre_commit _rh_in_place _rh_set_up
+    unset _rh_git _rh_template _rh_record _rh_try _rh_key _rh_event _rh_hooks _rh_file
+  '';
+
+  # The hook in check mode over every file of `checkSrc`. Checkers such as
+  # `treefmt --fail-on-change` still write while checking, so they get a writable copy.
+  check = pkgs.runCommand "repo-hooks-check" { } ''
+    export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 NO_COLOR=1
+    export GIT_DIR=$TMPDIR/repo.git GIT_WORK_TREE=$TMPDIR/tree PATH=${pkgs.git}/bin:$PATH
+    cp -R --no-preserve=mode ${checkSrc} "$GIT_WORK_TREE"
+    cd "$GIT_WORK_TREE"
+    git init -q
+    git add --all
+    ${runner}/bin/hk run ${lib.escapeShellArg checkHook} --all --check
+    touch $out
+  '';
+in
+{
+  inherit configFile runner shellHook;
+}
+// lib.optionalAttrs (checkSrc != null) { inherit check; }

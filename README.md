@@ -1,0 +1,86 @@
+# repo-hooks.nix
+
+A flake-parts module for declaring a repository's git hooks in Nix. [hk](https://github.com/jdx/hk) runs them.
+
+- Hooks call tools from the Nix store directly, so they do not depend on the dev shell having set `PATH`.
+- With hk's `fix = true`, what a fixer changes goes into the commit, and unstaged edits in the same files are set aside and put back.
+- Every linked worktree runs the hooks of the branch it has checked out.
+- Hooks are registered as Git 2.54+ config-based hooks; `.git/hooks` is not used.
+
+It is written from scratch against hk's documented CLI and its `pkl/Config.pkl` schema.
+
+## Usage
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    repo-hooks.url = "github:x-ryoppippi/repo-hooks.nix";
+  };
+
+  outputs =
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.repo-hooks.flakeModules.default ];
+      systems = [ "aarch64-darwin" "x86_64-linux" ];
+
+      perSystem =
+        { config, lib, pkgs, ... }:
+        {
+          repo-hooks.settings.hooks.pre-commit = {
+            fix = true;
+            stash = "git";
+            steps.nixfmt = {
+              glob = "*.nix";
+              check = "${lib.getExe pkgs.nixfmt} --check {{files}}";
+              fix = "${lib.getExe pkgs.nixfmt} {{files}}";
+            };
+          };
+
+          devShells.default = pkgs.mkShellNoCC {
+            packages = [ config.repo-hooks.runner ];
+            inherit (config.repo-hooks) shellHook;
+          };
+        };
+    };
+}
+```
+
+`settings` is hk's [`hk.pkl`](https://hk.jdx.dev/configuration) in Nix form. Attribute sets become Pkl objects. Where Config.pkl declares a property as a `Mapping`, such as `hooks` or `steps`, the attribute names inside it are written as keys.
+
+Entering the dev shell sets the hooks up. `checks.repo-hooks` runs the `pre-commit` hook in check mode over the whole tree; `repo-hooks.check.enable = false` drops it.
+
+hk is built with your `pkgs` from [jdx/hk](https://github.com/jdx/hk), which publishes no binary cache, so the first build compiles it. Set `repo-hooks.package = pkgs.hk;` (with `schema = "${pkgs.hk.src}/pkl/Config.pkl";`) to use the nixpkgs build instead.
+
+## Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `package` | hk from the `hk` input | The hk that runs the hooks. |
+| `schema` | `pkl/Config.pkl` from the `hk` input | The schema `hk.pkl` amends; match it to `package`. |
+| `settings` | `{ }` | `hk.pkl` in Nix form. |
+| `src` | `self` | The tree `checks.repo-hooks` runs over. |
+| `check.enable`, `check.hook` | `true`, `"pre-commit"` | `checks.repo-hooks`. |
+| `removePreCommitHooks` | `true` | Delete what pre-commit or prek installed (as git-hooks.nix does) when the dev shell starts, since Git would run those scripts too. |
+
+Read-only: `configFile` (the generated `hk.pkl`), `runner` (an `hk` that reads it unless `HK_FILE` is set), `shellHook`.
+
+## Worktrees
+
+`.git/config` is shared by all linked worktrees, so the hook commands stored there contain no store path. Each starts the `runner` that the committing worktree recorded in its own git directory (`git rev-parse --git-path repo-hooks-runner`) when its dev shell last started. A worktree that has never started its dev shell refuses commits with a message; `HK=0` skips the hooks.
+
+## Migrating from git-hooks.nix
+
+Swap the `git-hooks` input and its `pre-commit` settings for `repo-hooks`, and its `shellHook` for `config.repo-hooks.shellHook`. The first dev shell start removes the pre-commit/prek scripts, `core.hooksPath` and `.pre-commit-config.yaml` link left behind.
+
+## Development
+
+```sh
+nix develop ./dev
+nix flake check ./dev
+```
+
+## Licence
+
+MIT

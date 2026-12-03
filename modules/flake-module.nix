@@ -1,0 +1,99 @@
+hkFlake:
+{ lib, self, ... }:
+{
+  perSystem =
+    { config, pkgs, ... }:
+    let
+      cfg = config.repo-hooks;
+      built = import ../lib/mk-repo-hooks.nix {
+        inherit pkgs;
+        inherit (cfg) schema settings removePreCommitHooks;
+        hk = cfg.package;
+        checkSrc = cfg.src;
+        checkHook = cfg.check.hook;
+      };
+    in
+    {
+      options.repo-hooks = {
+        package = lib.mkOption {
+          type = lib.types.package;
+          default = import ../lib/hk-from-source.nix {
+            inherit pkgs;
+            src = hkFlake;
+          };
+          defaultText = lib.literalMD "nixpkgs' hk recipe built from the `hk` input (github:jdx/hk)";
+          description = "The hk that runs the hooks.";
+        };
+
+        schema = lib.mkOption {
+          type = lib.types.path;
+          default = "${hkFlake}/pkl/Config.pkl";
+          defaultText = lib.literalMD "`pkl/Config.pkl` from the `hk` input";
+          description = "The Config.pkl the generated hk.pkl amends, from the same hk release as `package`.";
+        };
+
+        settings = lib.mkOption {
+          type = lib.types.submodule { freeformType = (pkgs.formats.json { }).type; };
+          default = { };
+          description = ''
+            hk.pkl in Nix form. Attribute sets become Pkl objects; inside a property that
+            Config.pkl declares as a `Mapping` (for example `hooks` or `steps`), attribute
+            names are written as keys. Call tools by their store path.
+          '';
+        };
+
+        src = lib.mkOption {
+          type = lib.types.path;
+          default = self;
+          defaultText = lib.literalExpression "self";
+          description = "The tree `checks.repo-hooks` runs over.";
+        };
+
+        check = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Whether to define `checks.repo-hooks`.";
+          };
+          hook = lib.mkOption {
+            type = lib.types.str;
+            default = "pre-commit";
+            description = "The hook `checks.repo-hooks` runs in check mode over every file of `src`.";
+          };
+        };
+
+        removePreCommitHooks = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Whether the shell hook deletes what pre-commit or prek installed (as git-hooks.nix
+            does): their hook scripts, a core.hooksPath pointing at them, and the
+            `.pre-commit-config.yaml` link. Git would otherwise run those scripts as well.
+          '';
+        };
+
+        configFile = lib.mkOption {
+          type = lib.types.package;
+          readOnly = true;
+          description = "The generated hk.pkl.";
+        };
+
+        runner = lib.mkOption {
+          type = lib.types.package;
+          readOnly = true;
+          description = "An `hk` command that reads `configFile` unless HK_FILE is set. Put it in the dev shell to run hk by hand.";
+        };
+
+        shellHook = lib.mkOption {
+          type = lib.types.str;
+          readOnly = true;
+          description = "Sets up the git hooks for the current worktree; use it as, or in, a dev shell's shellHook.";
+        };
+      };
+
+      config = lib.mkMerge [
+        { repo-hooks = { inherit (built) configFile runner shellHook; }; }
+        (lib.mkIf cfg.check.enable { checks.repo-hooks = built.check; })
+      ];
+    };
+}
