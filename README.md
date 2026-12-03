@@ -92,7 +92,13 @@ nix develop ./dev
 just --list
 ```
 
-## GitHub Sponsors
+## Sponsors
+
+<p align="center">
+    <a href="https://coderabbit.link/ryoppippi"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/coderabbit-logo-dark.svg"><img src="./docs/assets/coderabbit-logo.svg" alt="CodeRabbit" width="140"></picture></a>
+    &nbsp;&nbsp;
+    <a href="https://blacksmith.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/blacksmith-logo-dark.svg"><img src="./docs/assets/blacksmith-logo.svg" alt="CI powered by Blacksmith" width="140"></picture></a>
+</p>
 
 <p align="center">
     <a href="https://github.com/sponsors/ryoppippi">
