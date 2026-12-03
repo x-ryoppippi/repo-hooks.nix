@@ -25,10 +25,16 @@ let
     exec ${hk}/bin/hk "$@"
   '';
 
+  # hk sets up an HTTPS client whenever it loads a config, even one that fetches nothing, and
+  # fails if the CA bundle is unreadable, as it is in the Linux build sandbox.
+  sandboxed = {
+    SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+  };
+
   # The git events this config runs on, one per line. hk decides them (top-level `steps`
   # adds pre-commit, disabled hooks drop out), so ask it to install into a scratch repository
   # and read back what it registered.
-  events = pkgs.runCommand "repo-hooks-events" { } ''
+  events = pkgs.runCommand "repo-hooks-events" sandboxed ''
     export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 NO_COLOR=1
     ${git} init -q "$TMPDIR/scratch"
     cd "$TMPDIR/scratch"
@@ -140,7 +146,7 @@ let
 
   # The hook in check mode over every file of `checkSrc`. Checkers such as
   # `treefmt --fail-on-change` still write while checking, so they get a writable copy.
-  check = pkgs.runCommand "repo-hooks-check" { } ''
+  check = pkgs.runCommand "repo-hooks-check" sandboxed ''
     export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 NO_COLOR=1
     export GIT_DIR=$TMPDIR/repo.git GIT_WORK_TREE=$TMPDIR/tree PATH=${pkgs.git}/bin:$PATH
     cp -R --no-preserve=mode ${checkSrc} "$GIT_WORK_TREE"

@@ -79,32 +79,38 @@ let
 
   scenario =
     name: body:
-    pkgs.runCommand "repo-hooks-${name}" { nativeBuildInputs = [ pkgs.git ]; } ''
-      export HOME=$TMPDIR NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
-      git config --global user.name tester
-      git config --global user.email tester@localhost
-      git config --global init.defaultBranch trunk
-
-      die() { echo "not ok: $*" >&2; exit 1; }
-      # Each writes a file whose name is also its content and its commit message.
-      commit_ok() {
-        echo "$1" >"$1" && git add "$1"
-        git commit -qm "$1" 2>"$TMPDIR/log" || { cat "$TMPDIR/log" >&2; die "$PWD refused $1"; }
+    pkgs.runCommand "repo-hooks-${name}"
+      {
+        nativeBuildInputs = [ pkgs.git ];
+        # hk loads its HTTPS client with any config; the Linux sandbox has no CA bundle.
+        SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
       }
-      commit_refused() {
-        echo "$1" >"$1" && git add "$1"
-        ! git commit -qm "$1" 2>"$TMPDIR/log" || die "$PWD took $1"
-        git rm -qf --cached "$1" && rm "$1"
-      }
-      recorded() { cat "$(git rev-parse --git-path repo-hooks-runner)" 2>/dev/null; }
+      ''
+        export HOME=$TMPDIR NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
+        git config --global user.name tester
+        git config --global user.email tester@localhost
+        git config --global init.defaultBranch trunk
 
-      git init -q "$TMPDIR/main" && cd "$TMPDIR/main"
-      git commit -q --allow-empty -m root
+        die() { echo "not ok: $*" >&2; exit 1; }
+        # Each writes a file whose name is also its content and its commit message.
+        commit_ok() {
+          echo "$1" >"$1" && git add "$1"
+          git commit -qm "$1" 2>"$TMPDIR/log" || { cat "$TMPDIR/log" >&2; die "$PWD refused $1"; }
+        }
+        commit_refused() {
+          echo "$1" >"$1" && git add "$1"
+          ! git commit -qm "$1" 2>"$TMPDIR/log" || die "$PWD took $1"
+          git rm -qf --cached "$1" && rm "$1"
+        }
+        recorded() { cat "$(git rev-parse --git-path repo-hooks-runner)" 2>/dev/null; }
 
-      ${body}
+        git init -q "$TMPDIR/main" && cd "$TMPDIR/main"
+        git commit -q --allow-empty -m root
 
-      touch $out
-    '';
+        ${body}
+
+        touch $out
+      '';
 in
 {
   # Worktrees
