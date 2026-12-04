@@ -7,7 +7,7 @@ Maintained by [@ryoppippi](https://github.com/ryoppippi).
 - Hooks call tools from the Nix store directly, so they do not depend on the dev shell having set `PATH`.
 - With hk's `fix = true`, what a fixer changes goes into the commit, and unstaged edits in the same files are set aside and put back.
 - Every linked worktree runs the hooks of the branch it has checked out.
-- Hooks are registered as Git 2.54+ config-based hooks; `.git/hooks` is not used.
+- Hooks are registered as Git 2.54+ config-based hooks; `.git/hooks` is not used. An older Git skips them silently, so the dev shell warns when the `git` on `PATH` is older.
 
 It is written from scratch against hk's documented CLI and its `pkl/Config.pkl` schema.
 
@@ -69,6 +69,7 @@ To use nixpkgs' hk instead, set `repo-hooks.package = pkgs.hk;` and `repo-hooks.
 | Option | Default | |
 | --- | --- | --- |
 | `package` | hk from the `hk` input, cached | The hk that runs the hooks. |
+| `git` | git from this flake's nixpkgs | The Git that registers the hooks; it must be 2.54 or later. |
 | `schema` | `pkl/Config.pkl` from the `hk` input | The schema `hk.pkl` amends; match it to `package`. |
 | `settings` | `{ }` | `hk.pkl` in Nix form. |
 | `src` | `self` | The tree `checks.repo-hooks` runs over. |
