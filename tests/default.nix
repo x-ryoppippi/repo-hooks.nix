@@ -261,6 +261,17 @@ in
     ) || exit 1
   '';
 
+  warns-about-old-git = scenario "warns-about-old-git" ''
+    real=$(command -v git)
+    mkdir "$TMPDIR/old"
+    printf '#!/bin/sh\n[ "$1" = --version ] && { echo "git version 2.53.1"; exit; }\nexec %s "$@"\n' "$real" >"$TMPDIR/old/git"
+    chmod +x "$TMPDIR/old/git"
+    said=$( ( PATH=$TMPDIR/old:$PATH; ${noRed.shellHook} ) 2>&1 )
+    case $said in *"2.53.1"*"2.54"*) ;; *) die "no warning for an old git: $said" ;; esac
+    said=$( ( ${noRed.shellHook} ) 2>&1 )
+    case $said in *warning*) die "warned about a current git: $said" ;; esac
+  '';
+
   hk-zero-skips = scenario "hk-zero-skips" ''
     ${noRed.shellHook}
     echo red >x.txt && git add x.txt

@@ -157,9 +157,17 @@ let
         nix-store --add-root "$_rh_record-root" --indirect --realise ${runner} >/dev/null 2>&1 || true
       fi
     fi
+
+    # Git runs config-based hooks only from 2.54, and an older one skips them without a
+    # word. The Git that commits is the caller's, which this shell cannot replace.
+    _rh_version=$(command git --version 2>/dev/null) && _rh_version=''${_rh_version#git version }
+    IFS=. read -r _rh_major _rh_minor _ <<<"''${_rh_version:-}"
+    if [ "''${_rh_major:-2}" -eq 2 ] 2>/dev/null && [ "''${_rh_minor:-54}" -lt 54 ] 2>/dev/null; then
+      echo "repo-hooks: warning: git on PATH is $_rh_version, which skips these hooks; they need Git 2.54 or later" >&2
+    fi
     unset -f _rh_command _rh_drop_pre_commit _rh_in_place _rh_set_up
     unset _rh_git _rh_template _rh_record _rh_try _rh_key _rh_event _rh_common _rh_hooks _rh_file
-    unset _rh_top
+    unset _rh_top _rh_version _rh_major _rh_minor
   '';
 
   # The hook in check mode over every file of `checkSrc`. Checkers such as
