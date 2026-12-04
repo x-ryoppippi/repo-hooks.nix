@@ -48,6 +48,7 @@
 
       flakeModules.default = import ./modules/flake-module.nix {
         hkSource = hk;
+        inherit nixpkgs;
         inherit (self) packages;
       };
 

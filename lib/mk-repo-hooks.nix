@@ -3,6 +3,9 @@
   hk,
   schema,
   settings,
+  # Git 2.54 or later. hk registers config-based hooks only with such a Git; with an older one
+  # it writes a script into .git/hooks instead, which this module does not use.
+  git ? pkgs.git,
   checkSrc ? null,
   checkHook ? "pre-commit",
   removePreCommitHooks ? true,
@@ -10,7 +13,7 @@
 let
   inherit (pkgs) lib;
 
-  git = "${pkgs.git}/bin/git";
+  gitExe = "${git}/bin/git";
 
   configFile = pkgs.writeText "hk.pkl" (
     import ./render-pkl.nix { inherit lib; } { inherit schema settings; }
@@ -36,11 +39,15 @@ let
   # and read back what it registered.
   events = pkgs.runCommand "repo-hooks-events" sandboxed ''
     export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 NO_COLOR=1
-    ${git} init -q "$TMPDIR/scratch"
+    ${gitExe} init -q "$TMPDIR/scratch"
     cd "$TMPDIR/scratch"
-    PATH=${pkgs.git}/bin:$PATH ${runner}/bin/hk install --force-local >/dev/null
-    ${git} config --local --get-regexp '^hook\.hk-.*\.event$' >registered || true
+    PATH=${git}/bin:$PATH ${runner}/bin/hk install --force-local >/dev/null
+    ${gitExe} config --local --get-regexp '^hook\.hk-.*\.event$' >registered || true
     ${pkgs.gawk}/bin/awk '{ print $2 }' registered | sort -u >$out
+    if [ ! -s $out ]; then
+      echo "repo-hooks: hk registered no git events; the settings define no hook, or $(${gitExe} --version) is older than 2.54" >&2
+      exit 1
+    fi
   '';
 
   # The command every worktree shares through .git/config. It holds no store path: it starts
@@ -61,7 +68,7 @@ let
   ];
 
   shellHook = ''
-    _rh_git=${git}
+    _rh_git=${gitExe}
     _rh_template=${lib.escapeShellArg commandTemplate}
 
     _rh_command() {
@@ -148,7 +155,7 @@ let
   # `treefmt --fail-on-change` still write while checking, so they get a writable copy.
   check = pkgs.runCommand "repo-hooks-check" sandboxed ''
     export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 NO_COLOR=1
-    export GIT_DIR=$TMPDIR/repo.git GIT_WORK_TREE=$TMPDIR/tree PATH=${pkgs.git}/bin:$PATH
+    export GIT_DIR=$TMPDIR/repo.git GIT_WORK_TREE=$TMPDIR/tree PATH=${git}/bin:$PATH
     cp -R --no-preserve=mode ${checkSrc} "$GIT_WORK_TREE"
     cd "$GIT_WORK_TREE"
     git init -q

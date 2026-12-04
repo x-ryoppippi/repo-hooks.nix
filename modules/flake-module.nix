@@ -1,4 +1,8 @@
-{ hkSource, packages }:
+{
+  hkSource,
+  nixpkgs,
+  packages,
+}:
 { lib, self, ... }:
 {
   perSystem =
@@ -12,7 +16,12 @@
       cfg = config.repo-hooks;
       built = import ../lib/mk-repo-hooks.nix {
         inherit pkgs;
-        inherit (cfg) schema settings removePreCommitHooks;
+        inherit (cfg)
+          git
+          schema
+          settings
+          removePreCommitHooks
+          ;
         hk = cfg.package;
         checkSrc = cfg.src;
         checkHook = cfg.check.hook;
@@ -32,6 +41,16 @@
             binary cache applies; on other systems, with `pkgs`
           '';
           description = "The hk that runs the hooks.";
+        };
+
+        git = lib.mkOption {
+          type = lib.types.package;
+          default = nixpkgs.legacyPackages.${system}.git;
+          defaultText = lib.literalMD "git from this flake's pinned nixpkgs";
+          description = ''
+            The Git that registers the hooks. hk registers config-based hooks only with Git 2.54
+            or later, so this does not come from the consumer's nixpkgs, which may be older.
+          '';
         };
 
         schema = lib.mkOption {
