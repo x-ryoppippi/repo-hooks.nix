@@ -89,7 +89,8 @@ let
         for _rh_file in "$_rh_hooks"/*; do
           if [ -f "$_rh_file" ] && grep -q 'hook-impl' "$_rh_file"; then rm -f "$_rh_file"; fi
         done
-        for _rh_file in .pre-commit-config.yaml "$_rh_common/pre-commit-config.yaml"; do
+        _rh_top=$("$_rh_git" rev-parse --show-toplevel)
+        for _rh_file in "$_rh_top/.pre-commit-config.yaml" "$_rh_common/pre-commit-config.yaml"; do
           if [ -L "$_rh_file" ]; then
             case $(readlink "$_rh_file") in
               ${builtins.storeDir}/*) rm -f "$_rh_file" ;;
@@ -153,6 +154,7 @@ let
     fi
     unset -f _rh_command _rh_drop_pre_commit _rh_in_place _rh_set_up
     unset _rh_git _rh_template _rh_record _rh_try _rh_key _rh_event _rh_common _rh_hooks _rh_file
+    unset _rh_top
   '';
 
   # The hook in check mode over every file of `checkSrc`. Checkers such as

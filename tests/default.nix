@@ -218,7 +218,9 @@ in
     ln -s ${sample}/fine.txt .pre-commit-config.yaml
     ln -s ${sample}/fine.txt .git/pre-commit-config.yaml
 
-    ${noRed.shellHook}
+    # Entered from a subdirectory, as a subflake's shell is.
+    mkdir sub
+    ( cd sub && ${noRed.shellHook} )
 
     [ ! -e .git/hooks/pre-commit ] || die "the prek script is still there"
     [ -e .git/hooks/post-merge ] || die "a script prek did not write was deleted"
