@@ -51,6 +51,7 @@
         inherit nixpkgs;
         inherit (self) packages;
       };
+      flakeModule = self.flakeModules.default;
 
       lib.mkRepoHooks = import ./lib/mk-repo-hooks.nix;
     };

@@ -49,6 +49,8 @@ It is written from scratch against hk's documented CLI and its `pkl/Config.pkl` 
 }
 ```
 
+`inputs.repo-hooks.flakeModule` is the same module, the name git-hooks.nix and treefmt-nix use.
+
 `settings` is hk's [`hk.pkl`](https://hk.jdx.dev/configuration) in Nix form. Attribute sets become Pkl objects. Where Config.pkl declares a property as a `Mapping`, such as `hooks` or `steps`, the attribute names inside it are written as keys.
 
 Entering the dev shell sets the hooks up. `checks.repo-hooks` runs the `pre-commit` hook in check mode over the whole tree; `repo-hooks.check.enable = false` drops it.
