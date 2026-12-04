@@ -216,6 +216,7 @@ in
     chmod +x .git/hooks/pre-commit .git/hooks/post-merge
     git config --local core.hooksPath "$PWD/.git/hooks"
     ln -s ${sample}/fine.txt .pre-commit-config.yaml
+    ln -s ${sample}/fine.txt .git/pre-commit-config.yaml
 
     ${noRed.shellHook}
 
@@ -223,6 +224,7 @@ in
     [ -e .git/hooks/post-merge ] || die "a script prek did not write was deleted"
     ! git config --local --get core.hooksPath || die "core.hooksPath is still set"
     [ ! -L .pre-commit-config.yaml ] || die "the .pre-commit-config.yaml link is still there"
+    [ ! -L .git/pre-commit-config.yaml ] || die "the GC root link in the git directory is still there"
     commit_refused x.red
   '';
 

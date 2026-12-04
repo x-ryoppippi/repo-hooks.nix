@@ -77,21 +77,25 @@ let
 
     ${lib.optionalString removePreCommitHooks ''
       # git-hooks.nix installs pre-commit or prek scripts into the shared hooks directory,
-      # points core.hooksPath at it and links .pre-commit-config.yaml into each worktree.
-      # Git would run those scripts next to the config-based hooks.
+      # points core.hooksPath at it, and links its config into each worktree as
+      # .pre-commit-config.yaml and into the common git directory as a GC root, which the
+      # scripts read. Git would run those scripts next to the config-based hooks.
       _rh_drop_pre_commit() {
-        _rh_hooks=$("$_rh_git" rev-parse --path-format=absolute --git-common-dir)/hooks
+        _rh_common=$("$_rh_git" rev-parse --path-format=absolute --git-common-dir)
+        _rh_hooks=$_rh_common/hooks
         case $("$_rh_git" config --local --get core.hooksPath) in
           "$_rh_hooks" | .git/hooks) "$_rh_git" config --local --unset core.hooksPath || true ;;
         esac
         for _rh_file in "$_rh_hooks"/*; do
           if [ -f "$_rh_file" ] && grep -q 'hook-impl' "$_rh_file"; then rm -f "$_rh_file"; fi
         done
-        if [ -L .pre-commit-config.yaml ]; then
-          case $(readlink .pre-commit-config.yaml) in
-            ${builtins.storeDir}/*) rm -f .pre-commit-config.yaml ;;
-          esac
-        fi
+        for _rh_file in .pre-commit-config.yaml "$_rh_common/pre-commit-config.yaml"; do
+          if [ -L "$_rh_file" ]; then
+            case $(readlink "$_rh_file") in
+              ${builtins.storeDir}/*) rm -f "$_rh_file" ;;
+            esac
+          fi
+        done
       }
     ''}
 
@@ -148,7 +152,7 @@ let
       fi
     fi
     unset -f _rh_command _rh_drop_pre_commit _rh_in_place _rh_set_up
-    unset _rh_git _rh_template _rh_record _rh_try _rh_key _rh_event _rh_hooks _rh_file
+    unset _rh_git _rh_template _rh_record _rh_try _rh_key _rh_event _rh_common _rh_hooks _rh_file
   '';
 
   # The hook in check mode over every file of `checkSrc`. Checkers such as
