@@ -151,6 +151,11 @@ let
           echo "repo-hooks: could not update .git/config; enter the dev shell again to retry" >&2
         fi
       fi
+      # The record names the runner only as text, so it gets a GC root of its own, as
+      # git-hooks.nix gave its config; otherwise a collection leaves commits refused.
+      if [ "$(cat "$_rh_record" 2>/dev/null)" = ${runner} ] && command -v nix-store >/dev/null; then
+        nix-store --add-root "$_rh_record-root" --indirect --realise ${runner} >/dev/null 2>&1 || true
+      fi
     fi
     unset -f _rh_command _rh_drop_pre_commit _rh_in_place _rh_set_up
     unset _rh_git _rh_template _rh_record _rh_try _rh_key _rh_event _rh_common _rh_hooks _rh_file
