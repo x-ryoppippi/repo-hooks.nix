@@ -24,7 +24,7 @@ It is written from scratch against hk's documented CLI and its `pkl/Config.pkl` 
   outputs =
     inputs:
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = [ inputs.repo-hooks.flakeModules.default ];
+      imports = [ inputs.repo-hooks.flakeModule ];
       systems = [ "aarch64-darwin" "x86_64-linux" ];
 
       perSystem =
@@ -49,11 +49,17 @@ It is written from scratch against hk's documented CLI and its `pkl/Config.pkl` 
 }
 ```
 
-`inputs.repo-hooks.flakeModule` is the same module, the name git-hooks.nix and treefmt-nix use.
+The module is also exported as `flakeModules.default`.
 
 `settings` is hk's [`hk.pkl`](https://hk.jdx.dev/configuration) in Nix form. Attribute sets become Pkl objects. Where Config.pkl declares a property as a `Mapping`, such as `hooks` or `steps`, the attribute names inside it are written as keys.
 
-Entering the dev shell sets the hooks up. `checks.repo-hooks` runs the `pre-commit` hook in check mode over the whole tree; `repo-hooks.check.enable = false` drops it.
+Entering the dev shell sets the hooks up. With [direnv](https://direnv.net), commit an `.envrc` that loads it, and entering the directory is enough:
+
+```sh
+use flake        # or `use flake ./dev` for a dev subflake
+```
+
+`checks.repo-hooks` runs the `pre-commit` hook in check mode over the whole tree; `repo-hooks.check.enable = false` drops it.
 
 hk is built from [jdx/hk](https://github.com/jdx/hk) with this flake's own nixpkgs, and CI pushes that build to [ryoppippi.cachix.org](https://ryoppippi.cachix.org). To fetch it rather than compile it, trust the cache in your flake and leave `repo-hooks`' `nixpkgs` input unfollowed, since following your own nixpkgs changes the build:
 
@@ -82,11 +88,18 @@ Read-only: `configFile` (the generated `hk.pkl`), `runner` (an `hk` that reads i
 
 ## Worktrees
 
-`.git/config` is shared by all linked worktrees, so the hook commands stored there contain no store path. Each starts the `runner` that the committing worktree recorded in its own git directory (`git rev-parse --git-path repo-hooks-runner`) when its dev shell last started. A worktree that has never started its dev shell refuses commits with a message; `HK=0` skips the hooks.
+`.git/config` is shared by all linked worktrees, so the hook commands stored there contain no store path. Each starts the `runner` that the committing worktree recorded in its own git directory (`git rev-parse --git-path repo-hooks-runner`) when its dev shell last started. A worktree that has never started its dev shell refuses commits with a message; `HK=0` skips the hooks. The record is also a GC root, so a garbage collection does not remove the runner.
+
+Because the configuration is shared, the first worktree to start the new dev shell switches all of them over. Worktrees on branches that still use another hook setup need to rebase onto the change, or commit with `HK=0`.
 
 ## Migrating from git-hooks.nix
 
-Swap the `git-hooks` input and its `pre-commit` settings for `repo-hooks`, and its `shellHook` for `config.repo-hooks.shellHook`. The first dev shell start removes the pre-commit/prek scripts, `core.hooksPath` and `.pre-commit-config.yaml` link left behind.
+Swap the `git-hooks` input and `inputs.git-hooks.flakeModule` for `repo-hooks` and `inputs.repo-hooks.flakeModule`, its `pre-commit` settings for `repo-hooks.settings` in hk's form, and its `shellHook` for `config.repo-hooks.shellHook`. The first dev shell start removes what git-hooks.nix left behind: the pre-commit/prek scripts, `core.hooksPath`, the `.pre-commit-config.yaml` link and the `pre-commit-config.yaml` GC root in the git directory.
+
+Two differences to expect:
+
+- hk inserts `{{files}}` shell-quoted, but other template variables such as `{{commit_msg_file}}` as they are; quote those yourself.
+- A fixer that writes files it was not given, such as a schema generator, needs a `stage` list naming those files, or they stay unstaged.
 
 ## Development
 
