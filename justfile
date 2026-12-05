@@ -10,10 +10,6 @@ fmt:
 fmt-check:
     cd dev && nix fmt -- --fail-on-change
 
-# Fail on whitespace errors in the latest commit.
-whitespace:
-    git diff --check HEAD^ HEAD
-
 # Run the flake checks, including formatting and the hook tests.
 check:
     cd dev && nix flake check -L

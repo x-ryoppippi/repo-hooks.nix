@@ -40,11 +40,8 @@ jobs:
           cache-scope: ${{ matrix.system }}
       - name: Install just
         run: nix profile install --inputs-from . nixpkgs#just
-      - parallel:
-          - name: Check whitespace
-            run: just whitespace
-          - name: Check the flake, including formatting and the tests
-            run: just check
+      - name: Check the flake, including formatting and the tests
+        run: just check
       # Consumers fetch this hk, built from the root flake's pinned nixpkgs.
       - name: Push hk to Cachix
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

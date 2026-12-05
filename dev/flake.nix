@@ -54,6 +54,15 @@
               statix.enable = true;
               typos.enable = true;
             };
+            settings.formatter.trailing-whitespace = {
+              command = lib.getExe pkgs.gnused;
+              options = [
+                "-i"
+                "-E"
+                "s/[[:space:]]+$//"
+              ];
+              includes = [ "*" ];
+            };
           };
 
           repo-hooks = {
