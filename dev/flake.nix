@@ -66,9 +66,13 @@
                   ];
                   text = ''
                     for file; do
-                      if grep -qE '[[:space:]]+$' "$file"; then
-                        sed -i -E 's/[[:space:]]+$//' "$file"
-                      fi
+                      status=0
+                      grep -qE -e '[[:space:]]+$' -- "$file" || status=$?
+                      case $status in
+                        0) sed -i -E 's/[[:space:]]+$//' -- "$file" ;;
+                        1) ;;
+                        *) exit "$status" ;;
+                      esac
                     done
                   '';
                 }
