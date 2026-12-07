@@ -97,12 +97,15 @@
           checks =
             import ../tests {
               inherit pkgs;
-              inherit (config.repo-hooks) schema;
               hk = config.repo-hooks.package;
             }
             // {
               # The cached hk itself, so CI builds and pushes exactly what consumers fetch.
               hk = config.repo-hooks.package;
+              # Callers read the option, so it holds the schema the config amends.
+              schema-option =
+                assert config.repo-hooks.schema == "hk:/Config.pkl";
+                pkgs.emptyFile;
             };
 
           devShells.default = pkgs.mkShellNoCC {

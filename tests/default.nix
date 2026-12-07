@@ -1,7 +1,6 @@
 {
   pkgs,
   hk,
-  schema,
 }:
 let
   inherit (pkgs) lib;
@@ -18,7 +17,6 @@ let
       inherit
         pkgs
         hk
-        schema
         settings
         ;
       checkSrc = sample;
@@ -306,6 +304,7 @@ in
     HK_FILE=$config ${hk}/bin/hk validate || die "hk rejected the generated hk.pkl"
     grep -qF '["my-step"] {' "$config" || die "a step name is not a mapping key"
     grep -qF 'glob = List("*.a", "*.b")' "$config" || die "a list is not a List"
+    grep -qx 'amends "hk:/Config.pkl"' "$config" || die "the config does not amend hk's own Config.pkl"
   '';
 
   check-mode-refuses = scenario "check-mode-refuses" ''
@@ -314,4 +313,23 @@ in
   '';
 
   check-derivation = noRed.check;
+}
+# nixpkgs' hk predates `hk:`, so its Config.pkl comes from its source; the check lapses once
+# nixpkgs catches up.
+// lib.optionalAttrs (lib.versionOlder pkgs.hk.version "2.15.0") {
+  older-hk-schema =
+    let
+      older = pkgs.hk;
+      hooks = import ../lib/mk-repo-hooks.nix {
+        inherit pkgs;
+        hk = older;
+        settings.steps.plain.check = "true";
+      };
+    in
+    scenario "older-hk-schema" ''
+      cat ${hooks.configFile}
+      grep -qF 'amends "${older.src}/pkl/Config.pkl"' ${hooks.configFile} \
+        || die "the config does not amend the Config.pkl of hk ${older.version}"
+      HK_FILE=${hooks.configFile} ${older}/bin/hk validate || die "hk ${older.version} rejected its config"
+    '';
 }
