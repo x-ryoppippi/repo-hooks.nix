@@ -51,12 +51,12 @@ let
     );
 in
 {
-  schema,
+  amends,
   settings,
 }:
 lib.concatLines (
   [
-    "amends ${quote (toString schema)}"
+    "amends ${quote (toString amends)}"
     ""
   ]
   ++ lines false settings

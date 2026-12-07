@@ -8,4 +8,4 @@ if lib.versionAtLeast (hk.version or "0") "2.15.0" then
 else if hk ? src then
   "${hk.src}/pkl/Config.pkl"
 else
-  throw "repo-hooks: cannot find the Config.pkl of ${hk.name or "this hk"}; set `schema`"
+  throw "repo-hooks: cannot find the Config.pkl of ${hk.name or "this hk"}; set `amends`"

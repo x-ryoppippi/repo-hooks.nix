@@ -1,8 +1,10 @@
 {
   pkgs,
   hk,
-  # The module the generated hk.pkl amends. By default it is the Config.pkl of `hk` itself.
+  # The Pkl module the generated hk.pkl amends: hk's Config.pkl by default, or an hk.pkl
+  # that amends it. `schema` is an alias kept for existing callers.
   schema ? null,
+  amends ? schema,
   settings,
   # Git 2.54 or later. hk registers config-based hooks only with such a Git; with an older one
   # it writes a script into .git/hooks instead, which this module does not use.
@@ -16,23 +18,23 @@ let
 
   gitExe = "${git}/bin/git";
 
-  amends =
-    if schema != null then
+  base =
+    if amends != null then
       let
-        module = "${schema}";
+        module = "${amends}";
       in
       # The generated hk.pkl lives in the store, so a relative module could never resolve.
       if builtins.match "(/|[A-Za-z][A-Za-z0-9+.-]*:).*" module != null then
         module
       else
-        throw "repo-hooks: `schema` must be an absolute path or a URI such as hk:/Config.pkl, not ${module}"
+        throw "repo-hooks: `amends` must be an absolute path or a URI such as hk:/Config.pkl, not ${module}"
     else
       import ./hk-config-pkl.nix { inherit lib; } hk;
 
   configFile = pkgs.writeText "hk.pkl" (
     import ./render-pkl.nix { inherit lib; } {
       inherit settings;
-      schema = amends;
+      amends = base;
     }
   );
 

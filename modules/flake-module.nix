@@ -18,7 +18,7 @@
         inherit pkgs;
         inherit (cfg)
           git
-          schema
+          amends
           settings
           removePreCommitHooks
           ;
@@ -28,6 +28,8 @@
       };
     in
     {
+      imports = [ (lib.mkRenamedOptionModule [ "repo-hooks" "schema" ] [ "repo-hooks" "amends" ]) ];
+
       options.repo-hooks = {
         package = lib.mkOption {
           type = lib.types.package;
@@ -53,14 +55,18 @@
           '';
         };
 
-        schema = lib.mkOption {
+        amends = lib.mkOption {
           type = lib.types.either lib.types.str lib.types.path;
           default = import ../lib/hk-config-pkl.nix { inherit lib; } cfg.package;
           defaultText = lib.literalMD ''
             the Config.pkl of `package`: `hk:/Config.pkl` from hk 2.15.0 on, `pkl/Config.pkl`
             of its source before that
           '';
-          description = "The Config.pkl the generated hk.pkl amends.";
+          description = ''
+            The Pkl module the generated hk.pkl amends: hk's Config.pkl, or an hk.pkl of your own
+            that amends it. `settings` is written on top of it. A path is copied to the store on
+            its own, so a module that imports files beside it needs them copied with it.
+          '';
         };
 
         settings = lib.mkOption {
