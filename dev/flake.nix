@@ -54,13 +54,29 @@
               statix.enable = true;
               typos.enable = true;
             };
+            # `sed -i` rewrites every file it is given, and treefmt's --fail-on-change reads a
+            # new mtime as a change, so only files that hold trailing whitespace are edited.
             settings.formatter.trailing-whitespace = {
-              command = lib.getExe pkgs.gnused;
-              options = [
-                "-i"
-                "-E"
-                "s/[[:space:]]+$//"
-              ];
+              command = lib.getExe (
+                pkgs.writeShellApplication {
+                  name = "trim-trailing-whitespace";
+                  runtimeInputs = [
+                    pkgs.gnugrep
+                    pkgs.gnused
+                  ];
+                  text = ''
+                    for file; do
+                      status=0
+                      grep -aqE -e '[[:space:]]+$' -- "$file" || status=$?
+                      case $status in
+                        0) sed -i -E 's/[[:space:]]+$//' -- "$file" ;;
+                        1) ;;
+                        *) exit "$status" ;;
+                      esac
+                    done
+                  '';
+                }
+              );
               includes = [ "*" ];
             };
           };
