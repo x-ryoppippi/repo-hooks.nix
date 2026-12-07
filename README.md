@@ -72,13 +72,35 @@ nixConfig = {
 
 To use nixpkgs' hk instead, set `repo-hooks.package = pkgs.hk;`.
 
+## Your own hk.pkl
+
+`amends` can point at an `hk.pkl` of your own, written in Pkl and amending `hk:/Config.pkl`; `settings` is then written on top of it. This suits what Nix cannot express, such as hk's [builtins](https://hk.jdx.dev/builtins), and leaves store paths to Nix:
+
+```nix
+repo-hooks = {
+  amends = ./hk.pkl;
+  settings.hooks.pre-commit.steps.treefmt.check = "${treefmt} --fail-on-change {{files}}";
+};
+```
+
+A path is copied to the store on its own. When `hk.pkl` imports files beside it, copy them together and point into the copy:
+
+```nix
+amends = "${lib.fileset.toSource {
+  root = ./.;
+  fileset = lib.fileset.unions [ ./hk.pkl ./hk ];
+}}/hk.pkl";
+```
+
+Builtins call their tools by name, so those must be on the hook's `PATH`; when one is missing, hk only suggests installing it with mise. Override a builtin's `check` and `fix` with store paths so the hooks do not depend on what the committing shell has installed.
+
 ## Options
 
 | Option | Default | |
 | --- | --- | --- |
 | `package` | hk from the `hk` input, cached | The hk that runs the hooks. |
 | `git` | git from this flake's nixpkgs | The Git that registers the hooks; it must be 2.54 or later. |
-| `schema` | the Config.pkl of `package` | The schema `hk.pkl` amends: `hk:/Config.pkl` for hk 2.15.0 and later, which serve it from the binary, and `pkl/Config.pkl` of the source for older ones. |
+| `amends` | the Config.pkl of `package` | The Pkl module `hk.pkl` amends: `hk:/Config.pkl` for hk 2.15.0 and later, which serve it from the binary, `pkl/Config.pkl` of the source for older ones, or [your own `hk.pkl`](#your-own-hkpkl). Formerly `schema`. |
 | `settings` | `{ }` | `hk.pkl` in Nix form. |
 | `src` | `self` | The tree `checks.repo-hooks` runs over. |
 | `check.enable`, `check.hook` | `true`, `"pre-commit"` | `checks.repo-hooks`. |

@@ -102,9 +102,10 @@
             // {
               # The cached hk itself, so CI builds and pushes exactly what consumers fetch.
               hk = config.repo-hooks.package;
-              # Callers read the option, so it holds the schema the config amends.
-              schema-option =
-                assert config.repo-hooks.schema == "hk:/Config.pkl";
+              # Callers read the option, and its old name, so both hold the module the config amends.
+              amends-option =
+                assert config.repo-hooks.amends == "hk:/Config.pkl";
+                assert config.repo-hooks.schema == config.repo-hooks.amends;
                 pkgs.emptyFile;
             };
 

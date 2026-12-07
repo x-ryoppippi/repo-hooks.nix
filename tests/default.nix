@@ -75,6 +75,32 @@ let
     };
   };
 
+  # An hk.pkl of one's own, importing a file beside it and a builtin, with `settings` on top.
+  ownPkl = import ../lib/mk-repo-hooks.nix {
+    inherit pkgs hk;
+    amends = "${
+      pkgs.runCommand "own-hk-pkl" { } ''
+        mkdir $out
+        cat >$out/steps.pkl <<'EOF'
+        import "hk:/Builtins.pkl"
+        import "hk:/Config.pkl"
+
+        steps: Mapping<String, Config.Step> = new {
+          ["no-red"] { glob = "**/*"; check = "${wordCheck "red" "{{files}}"}" }
+          ["formatter"] = (Builtins.prettier) { check = "${wordCheck "green" "{{files}}"}"; fix = null }
+        }
+        EOF
+        cat >$out/hk.pkl <<'EOF'
+        amends "hk:/Config.pkl"
+        import "steps.pkl" as shared
+
+        hooks { ["pre-commit"] { steps = shared.steps } }
+        EOF
+      ''
+    }/hk.pkl";
+    settings.hooks.pre-commit.steps.no-blue = guardStep "blue";
+  };
+
   scenario =
     name: body:
     pkgs.runCommand "repo-hooks-${name}"
@@ -305,6 +331,16 @@ in
     grep -qF '["my-step"] {' "$config" || die "a step name is not a mapping key"
     grep -qF 'glob = List("*.a", "*.b")' "$config" || die "a list is not a List"
     grep -qx 'amends "hk:/Config.pkl"' "$config" || die "the config does not amend hk's own Config.pkl"
+  '';
+
+  own-pkl = scenario "own-pkl" ''
+    cat ${ownPkl.configFile}
+    ${ownPkl.shellHook}
+    commit_refused x.red
+    commit_refused x.blue
+    # The builtin keeps its own glob, which takes JSON but not text.
+    commit_refused green.json
+    commit_ok green.txt
   '';
 
   check-mode-refuses = scenario "check-mode-refuses" ''
