@@ -16,8 +16,6 @@ let
 
   gitExe = "${git}/bin/git";
 
-  # hk 2.15.0 and later serve their own modules under `hk:`, so the schema always matches
-  # the binary; older ones only have it in their source tree.
   amends =
     if schema != null then
       let
@@ -28,12 +26,8 @@ let
         module
       else
         throw "repo-hooks: `schema` must be an absolute path or a URI such as hk:/Config.pkl, not ${module}"
-    else if lib.versionAtLeast (hk.version or "0") "2.15.0" then
-      "hk:/Config.pkl"
-    else if hk ? src then
-      "${hk.src}/pkl/Config.pkl"
     else
-      throw "repo-hooks: cannot find the Config.pkl of ${hk.name or "this hk"}; set `schema`";
+      import ./hk-config-pkl.nix { inherit lib; } hk;
 
   configFile = pkgs.writeText "hk.pkl" (
     import ./render-pkl.nix { inherit lib; } {

@@ -54,8 +54,8 @@
         };
 
         schema = lib.mkOption {
-          type = lib.types.nullOr (lib.types.either lib.types.str lib.types.path);
-          default = null;
+          type = lib.types.either lib.types.str lib.types.path;
+          default = import ../lib/hk-config-pkl.nix { inherit lib; } cfg.package;
           defaultText = lib.literalMD ''
             the Config.pkl of `package`: `hk:/Config.pkl` from hk 2.15.0 on, `pkl/Config.pkl`
             of its source before that

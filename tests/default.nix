@@ -307,7 +307,16 @@ in
     grep -qx 'amends "hk:/Config.pkl"' "$config" || die "the config does not amend hk's own Config.pkl"
   '';
 
-  # nixpkgs' hk predates `hk:`, so its Config.pkl comes from its source.
+  check-mode-refuses = scenario "check-mode-refuses" ''
+    echo red >x.txt && git add x.txt
+    ! ${noRed.runner}/bin/hk run pre-commit --all --check || die "check mode let x.txt through"
+  '';
+
+  check-derivation = noRed.check;
+}
+# nixpkgs' hk predates `hk:`, so its Config.pkl comes from its source; the check lapses once
+# nixpkgs catches up.
+// lib.optionalAttrs (lib.versionOlder pkgs.hk.version "2.15.0") {
   older-hk-schema =
     let
       older = pkgs.hk;
@@ -317,18 +326,10 @@ in
         settings.steps.plain.check = "true";
       };
     in
-    assert lib.versionOlder older.version "2.15.0";
     scenario "older-hk-schema" ''
       cat ${hooks.configFile}
       grep -qF 'amends "${older.src}/pkl/Config.pkl"' ${hooks.configFile} \
         || die "the config does not amend the Config.pkl of hk ${older.version}"
       HK_FILE=${hooks.configFile} ${older}/bin/hk validate || die "hk ${older.version} rejected its config"
     '';
-
-  check-mode-refuses = scenario "check-mode-refuses" ''
-    echo red >x.txt && git add x.txt
-    ! ${noRed.runner}/bin/hk run pre-commit --all --check || die "check mode let x.txt through"
-  '';
-
-  check-derivation = noRed.check;
 }
