@@ -20,7 +20,14 @@ let
   # the binary; older ones only have it in their source tree.
   amends =
     if schema != null then
-      "${schema}"
+      let
+        module = "${schema}";
+      in
+      # The generated hk.pkl lives in the store, so a relative module could never resolve.
+      if builtins.match "(/|[A-Za-z][A-Za-z0-9+.-]*:).*" module != null then
+        module
+      else
+        throw "repo-hooks: `schema` must be an absolute path or a URI such as hk:/Config.pkl, not ${module}"
     else if lib.versionAtLeast (hk.version or "0") "2.15.0" then
       "hk:/Config.pkl"
     else if hk ? src then
