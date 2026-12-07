@@ -100,7 +100,7 @@ Builtins call their tools by name, so those must be on the hook's `PATH`; when o
 | --- | --- | --- |
 | `package` | hk from the `hk` input, cached | The hk that runs the hooks. |
 | `git` | git from this flake's nixpkgs | The Git that registers the hooks; it must be 2.54 or later. |
-| `amends` | the Config.pkl of `package` | The Pkl module `hk.pkl` amends: `hk:/Config.pkl` for hk 2.15.0 and later, which serve it from the binary, `pkl/Config.pkl` of the source for older ones, or [your own `hk.pkl`](#your-own-hkpkl). Formerly `schema`. |
+| `amends` | the Config.pkl of `package` | The Pkl module `hk.pkl` amends: `hk:/Config.pkl` for hk 2.15.0 and later, which serve it from the binary, `pkl/Config.pkl` of the source for older ones, or [your own `hk.pkl`](#your-own-hkpkl). `schema` is accepted as an alias. |
 | `settings` | `{ }` | `hk.pkl` in Nix form. |
 | `src` | `self` | The tree `checks.repo-hooks` runs over. |
 | `check.enable`, `check.hook` | `true`, `"pre-commit"` | `checks.repo-hooks`. |
