@@ -70,7 +70,7 @@ nixConfig = {
 };
 ```
 
-To use nixpkgs' hk instead, set `repo-hooks.package = pkgs.hk;` and `repo-hooks.schema = "${pkgs.hk.src}/pkl/Config.pkl";`.
+To use nixpkgs' hk instead, set `repo-hooks.package = pkgs.hk;`.
 
 ## Options
 
@@ -78,7 +78,7 @@ To use nixpkgs' hk instead, set `repo-hooks.package = pkgs.hk;` and `repo-hooks.
 | --- | --- | --- |
 | `package` | hk from the `hk` input, cached | The hk that runs the hooks. |
 | `git` | git from this flake's nixpkgs | The Git that registers the hooks; it must be 2.54 or later. |
-| `schema` | `pkl/Config.pkl` from the `hk` input | The schema `hk.pkl` amends; match it to `package`. |
+| `schema` | the Config.pkl of `package` | The schema `hk.pkl` amends: `hk:/Config.pkl` for hk 2.15.0 and later, which serve it from the binary, and `pkl/Config.pkl` of the source for older ones. |
 | `settings` | `{ }` | `hk.pkl` in Nix form. |
 | `src` | `self` | The tree `checks.repo-hooks` runs over. |
 | `check.enable`, `check.hook` | `true`, `"pre-commit"` | `checks.repo-hooks`. |

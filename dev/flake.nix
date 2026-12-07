@@ -97,7 +97,6 @@
           checks =
             import ../tests {
               inherit pkgs;
-              inherit (config.repo-hooks) schema;
               hk = config.repo-hooks.package;
             }
             // {
