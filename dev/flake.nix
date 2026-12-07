@@ -67,7 +67,7 @@
                   text = ''
                     for file; do
                       status=0
-                      grep -qE -e '[[:space:]]+$' -- "$file" || status=$?
+                      grep -aqE -e '[[:space:]]+$' -- "$file" || status=$?
                       case $status in
                         0) sed -i -E 's/[[:space:]]+$//' -- "$file" ;;
                         1) ;;
